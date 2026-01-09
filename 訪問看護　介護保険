@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>訪問看護費用計算ツール（2024年・6級地）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+    body {
+        font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+        background: #fff8e8;
+        margin: 0;
+        padding: 20px;
+        color: #333;
+    }
+    h1 {
+        text-align: center;
+        color: #d86f2d;
+        margin-bottom: 20px;
+    }
+    .card {
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+        border-left: 6px solid #ffb36b;
+    }
+    label {
+        font-weight: bold;
+        margin-top: 10px;
+        display: block;
+        color: #b85a1b;
+    }
+    select, input[type="number"] {
+        width: 100%;
+        padding: 8px;
+        margin-top: 5px;
+        border-radius: 6px;
+        border: 1px solid #d8a56a;
+        font-size: 15px;
+        background: #fffdf8;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+        background: #fff;
+    }
+    th {
+        background: #ffe2c4;
+        padding: 10px;
+        text-align: left;
+    }
+    td {
+        padding: 10px;
+        border-bottom: 1px solid #f5d7b5;
+    }
+    .total {
+        background: #ffd9b0;
+        font-weight: bold;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>訪問看護費用計算ツール（2024年・6級地）</h1>
+
+<div class="card">
+    <label>要介護 / 要支援</label>
+    <select id="careType">
+        <option value="care">要介護</option>
+        <option value="support">要支援</option>
+    </select>
+
+    <label>職種</label>
+    <select id="profession">
+        <option value="Ns">看護師</option>
+        <option value="PT">理学療法士（PT）</option>
+        <option value="OT">作業療法士（OT）</option>
+        <option value="ST">言語聴覚士（ST）</option>
+    </select>
+
+    <label>利用者負担割合</label>
+    <select id="burden">
+        <option value="0.1">1割</option>
+        <option value="0.2">2割</option>
+        <option value="0.3">3割</option>
+    </select>
+</div>
+
+<div class="card">
+    <label>サービス区分</label>
+    <select id="service">
+
+        <!-- 看護：要介護 -->
+        <option data-prof="Ns" data-care="care" value="I1">I1（20分未満・314）</option>
+        <option data-prof="Ns" data-care="care" value="I2">I2（30分未満・471）</option>
+        <option data-prof="Ns" data-care="care" value="I3">I3（30〜60分未満・823）</option>
+        <option data-prof="Ns" data-care="care" value="I4">I4（60〜90分未満・1128）</option>
+
+        <!-- 看護：要支援 -->
+        <option data-prof="Ns" data-care="support" value="I1">I1（20分未満・303）</option>
+        <option data-prof="Ns" data-care="support" value="I2">I2（30分未満・451）</option>
+        <option data-prof="Ns" data-care="support" value="I3">I3（30〜60分未満・794）</option>
+        <option data-prof="Ns" data-care="support" value="I4">I4（60〜90分未満・1090）</option>
+
+        <!-- リハビリ：要介護 -->
+        <option data-prof="Rehab" data-care="care" value="I5">I5（20分・294）</option>
+
+        <!-- リハビリ：要支援 -->
+        <option data-prof="Rehab" data-care="support" value="I5">I5（20分・284）</option>
+
+    </select>
+
+    <label>訪問回数（1か月）</label>
+    <input type="number" id="visits" value="4" min="1">
+</div>
+
+<div class="card" id="addCard">
+    <label>加算（月1回）</label>
+    <label><input type="checkbox" id="kinkyuu"> 緊急時（574）</label>
+    <label><input type="checkbox" id="tokkan1"> 特別管理 I（500）</label>
+    <label><input type="checkbox" id="tokkan2"> 特別管理 II（250）</label>
+    <label><input type="checkbox" id="terminal"> ターミナル（2500）</label>
+</div>
+
+<div class="card">
+    <h2 style="color:#d86f2d;">計算結果</h2>
+    <div id="resultArea">入力すると自動計算されます。</div>
+</div>
+
+<script>
+const UNIT = {
+    care:   { I1:314, I2:471, I3:823, I4:1128, I5:294 },
+    support:{ I1:303, I2:451, I3:794, I4:1090, I5:284 }
+};
+
+const ADD = { kinkyuu:574, tokkan1:500, tokkan2:250, terminal:2500 };
+const PRICE = 10.42;
+
+const burdenSelect = document.getElementById("burden");
+
+function updateService() {
+    const care = careType.value;
+    const prof = (profession.value === "Ns") ? "Ns" : "Rehab";
+
+    let first = null;
+
+    [...service.options].forEach(opt => {
+        const ok = opt.dataset.prof === prof && opt.dataset.care === care;
+        opt.disabled = !ok;
+        if (ok && !first) first = opt;
+    });
+
+    if (first) service.value = first.value;
+
+    if (prof === "Ns") {
+        addCard.style.visibility = "visible";
+        addCard.style.height = "auto";
+    } else {
+        addCard.style.visibility = "hidden";
+        addCard.style.height = "0px";
+    }
+}
+
+function calc() {
+    const care = careType.value;
+    const prof = (profession.value === "Ns") ? "Ns" : "Rehab";
+    const s = service.value;
+    const visitsNum = Number(visits.value || 0);
+    const burden = Number(burdenSelect.value || 0.1);
+
+    let perUnit = 0;
+    let add = 0;
+
+    if (prof === "Ns") {
+        perUnit = UNIT[care][s];
+        if (kinkyuu.checked) add += ADD.kinkyuu;
+        if (tokkan1.checked) add += ADD.tokkan1;
+        if (tokkan2.checked) add += ADD.tokkan2;
+        if (terminal.checked) add += ADD.terminal;
+    } else {
+        perUnit = UNIT[care].I5;
+    }
+
+    const per10 = perUnit * PRICE;
+    const perUser = per10 * burden;
+
+    const monthUnit = perUnit * visitsNum + add;
+    const month10 = monthUnit * PRICE;
+    const monthUser = month10 * burden;
+
+    resultArea.innerHTML = `
+        <table>
+            <tr><th colspan="2">1回あたり</th></tr>
+            <tr><td>総単位</td><td>${perUnit}</td></tr>
+            <tr><td>10割額</td><td>${Math.floor(per10)}円</td></tr>
+            <tr><td>利用者負担</td><td>${Math.floor(perUser)}円</td></tr>
+
+            <tr><th colspan="2">月額（${visitsNum}回）</th></tr>
+            <tr><td>加算</td><td>${add} 単位</td></tr>
+            <tr><td>総単位</td><td>${monthUnit}</td></tr>
+            <tr><td>10割額</td><td>${Math.floor(month10)}円</td></tr>
+            <tr class="total"><td>利用者負担</td><td>${Math.floor(monthUser)}円</td></tr>
+        </table>
+    `;
+}
+
+document.querySelectorAll("select, input").forEach(el => {
+    el.addEventListener("change", () => { updateService(); calc(); });
+    el.addEventListener("input", calc);
+});
+
+updateService();
+calc();
+</script>
+
+</body>
+</html>
